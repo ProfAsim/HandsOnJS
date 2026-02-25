@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IST-256 - JS In-Class Lab: Student Gradebook</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #13161e;
+    --border: #1f2535;
+    --accent: #f4c542;
+    --accent2: #4ef0b0;
+    --accent3: #f06a8a;
+    --text: #e4e8f5;
+    --muted: #6b7394;
+    --code-bg: #0a0c10;
+    --transition: 0.25s ease;
+  }
+
+  body.light-mode {
+    --bg: #f4f5f8;
+    --panel: #ffffff;
+    --border: #dde1ec;
+    --accent: #c9920a;
+    --accent2: #0a8f68;
+    --accent3: #d63b5e;
+    --text: #1a1d2e;
+    --muted: #7a82a0;
+    --code-bg: #eef0f6;
+  }
+
+  body, header, .sidebar, textarea.code-editor, .output-panel, .hint-box, .solution-box, .instruction-block {
+    transition: background var(--transition), color var(--transition), border-color var(--transition);
+  }
+
+  /* Toggle switch */
+  .theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-right: 0.5rem;
+  }
+  .theme-icon { font-size: 0.9rem; user-select: none; }
+  .toggle-track {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    background: var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    transition: background 0.25s;
+  }
+  .toggle-track.on { background: var(--accent); }
+  .toggle-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.25s cubic-bezier(.4,0,.2,1), background 0.25s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  }
+  .toggle-track.on .toggle-thumb { transform: translateX(18px); background: #000; }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.2rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  #timer-display {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.2rem;
+    color: var(--accent2);
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    padding: 0.3rem 1rem;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+  }
+
+  #timer-display.warning { color: var(--accent3); border-color: var(--accent3); }
+  #timer-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 0.4rem 1rem;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    border-radius: 4px;
+    margin-left: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: opacity 0.2s;
+  }
+  #timer-btn:hover { opacity: 0.85; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    min-height: calc(100vh - 57px);
+  }
+
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem;
+    overflow-y: auto;
+    position: sticky;
+    top: 57px;
+    height: calc(100vh - 57px);
+  }
+
+  .main {
+    padding: 2rem;
+    overflow-y: auto;
+  }
+
+  /* Progress tracker */
+  .progress-bar-wrap {
+    background: var(--border);
+    border-radius: 3px;
+    height: 6px;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 3px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  .task-list { list-style: none; }
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.75rem 0.8rem;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-bottom: 0.3rem;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+  .task-item:hover { background: var(--border); }
+  .task-item.active { background: rgba(244, 197, 66, 0.08); border-color: var(--accent); }
+  .task-item.done { opacity: 0.5; }
+  .task-item.done .task-num { background: var(--accent2); color: #000; }
+
+  .task-num {
+    background: var(--border);
+    color: var(--muted);
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .task-item.active .task-num { background: var(--accent); color: #000; }
+
+  .task-title { font-size: 0.85rem; font-weight: 700; line-height: 1.3; }
+  .task-concept {
+    font-size: 0.7rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent2);
+    margin-top: 0.2rem;
+  }
+
+  .sidebar-section-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+    margin-top: 1.5rem;
+    font-weight: 700;
+  }
+  .sidebar-section-label:first-of-type { margin-top: 0; }
+
+  /* Main content */
+  .task-panel { display: none; }
+  .task-panel.active { display: block; }
+
+  .task-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    gap: 1rem;
+  }
+
+  .task-header-left { flex: 1; }
+
+  .task-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.4rem;
+  }
+
+  .task-header h2 {
+    font-size: 1.6rem;
+    font-weight: 800;
+    line-height: 1.2;
+    margin-bottom: 0.5rem;
+  }
+
+  .concepts-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+  }
+
+  .concept-tag {
+    background: rgba(78, 240, 176, 0.1);
+    border: 1px solid rgba(78, 240, 176, 0.25);
+    color: var(--accent2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 3px;
+  }
+
+  .time-estimate {
+    background: rgba(244, 197, 66, 0.1);
+    border: 1px solid rgba(244, 197, 66, 0.25);
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  .instruction-block {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 1.2rem 1.4rem;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+
+  .instruction-block p { margin-bottom: 0.6rem; }
+  .instruction-block p:last-child { margin-bottom: 0; }
+  .instruction-block strong { color: var(--accent); }
+
+  .starter-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .starter-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .code-editor-wrap {
+    position: relative;
+    margin-bottom: 1rem;
+  }
+
+  textarea.code-editor {
+    width: 100%;
+    background: var(--code-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.2rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    line-height: 1.65;
+    resize: vertical;
+    outline: none;
+    min-height: 220px;
+    transition: border-color 0.2s;
+    tab-size: 2;
+  }
+
+  textarea.code-editor:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.1);
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    margin-bottom: 1.2rem;
+  }
+
+  .btn {
+    padding: 0.55rem 1.3rem;
+    border: none;
+    border-radius: 5px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    transition: all 0.15s;
+  }
+
+  .btn-run {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-run:hover { background: #e0b335; }
+
+  .btn-hint {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-hint:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .btn-next {
+    background: var(--accent2);
+    color: #000;
+    margin-left: auto;
+  }
+  .btn-next:hover { background: #3ad6a0; }
+
+  .btn-reset {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-reset:hover { border-color: var(--accent3); color: var(--accent3); }
+
+  .output-panel {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    min-height: 80px;
+    white-space: pre-wrap;
+  }
+
+  .output-panel.success { border-color: var(--accent2); }
+  .output-panel.error { border-color: var(--accent3); }
+
+  .output-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .output-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .hint-box {
+    display: none;
+    background: rgba(78, 240, 176, 0.05);
+    border: 1px solid rgba(78, 240, 176, 0.2);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin-top: 0.8rem;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  .hint-box.visible { display: block; }
+  .hint-box code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    background: var(--code-bg);
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    color: var(--accent2);
+  }
+
+  .solution-box {
+    display: none;
+    background: rgba(244, 197, 66, 0.04);
+    border: 1px solid rgba(244, 197, 66, 0.2);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin-top: 0.5rem;
+  }
+  .solution-box.visible { display: block; }
+  .solution-box pre {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    color: var(--accent);
+    margin-top: 0.5rem;
+  }
+  .btn-solution {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    font-size: 0.75rem;
+  }
+  .btn-solution:hover { border-color: var(--accent); color: var(--accent); }
+
+  .complete-screen {
+    display: none;
+    text-align: center;
+    padding: 4rem 2rem;
+  }
+  .complete-screen.visible { display: block; }
+  .complete-screen .trophy { font-size: 4rem; margin-bottom: 1rem; }
+  .complete-screen h2 { font-size: 2.5rem; font-weight: 800; color: var(--accent); margin-bottom: 0.5rem; }
+  .complete-screen p { color: var(--muted); font-size: 1rem; }
+
+  .output-line-log { color: var(--text); }
+  .output-line-error { color: var(--accent3); }
+  .output-line-success { color: var(--accent2); }
+
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ JS Lab — Student Gradebook</h1>
+  <div style="display:flex;align-items:center;gap:0.75rem;">
+    <div class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode">
+      <span class="theme-icon">🌙</span>
+      <div class="toggle-track" id="toggleTrack">
+        <div class="toggle-thumb"></div>
+      </div>
+      <span class="theme-icon">☀️</span>
+    </div>
+    <span id="timer-display">45:00</span>
+    <button id="timer-btn" onclick="toggleTimer()">Start</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar"></div></div>
+    <div class="sidebar-section-label">Exercises</div>
+    <ul class="task-list" id="taskList"></ul>
+
+    <div class="sidebar-section-label" style="margin-top:2rem;">Concepts Covered</div>
+    <div style="font-size:0.78rem;color:var(--muted);line-height:1.8;font-family:'JetBrains Mono',monospace;">
+      Arrays &amp; indexing<br>
+      Object literals<br>
+      for...of &amp; while loops<br>
+      Array methods (.push, .find)<br>
+      Functions &amp; return values<br>
+      Template literals<br>
+      Conditionals<br>
+    </div>
+  </aside>
+
+  <main class="main" id="mainContent">
+    <!-- Tasks rendered by JS -->
+  </main>
+</div>
+
+<script>
+// ============================================================
+// TASK DEFINITIONS
+// ============================================================
+const tasks = [
+  {
+    id: 1,
+    title: "Build the Student Roster",
+    concept: "Arrays + Objects",
+    time: "~8 min",
+    concepts: ["Arrays", "Objects", "Array literals"],
+    instruction: `
+      <p>We're building a <strong>Gradebook app</strong> — step by step — over these exercises.</p>
+      <p>First, create an array called <strong>students</strong> that holds 4 student objects. Each object must have these properties:</p>
+      <p>• <strong>name</strong> (string)<br>• <strong>id</strong> (number, e.g. 1001)<br>• <strong>grades</strong> (array of 3 numbers, e.g. [85, 92, 78])</p>
+      <p>Then <code>console.log(students)</code> to see your roster, and <code>console.log(students[0].name)</code> to access a student's name.</p>
+    `,
+    starter: `// Create an array called students with 4 student objects.
+// Each object needs 3 properties: name, id, and grades (array of 3 numbers).
+
+const students = [
+  // student 1 here
+
+  // student 2 here
+
+  // student 3 here
+
+  // student 4 here
+
+];
+
+// Log the full roster:
+
+
+// Log just the first student's name:
+`,
+    hint: `An array of objects looks like:<br><code>const items = [{ name: "A" }, { name: "B" }];</code><br>Access nested arrays: <code>students[0].grades[1]</code>`,
+    solution: `const students = [
+  { name: "Alice",   id: 1001, grades: [88, 92, 79] },
+  { name: "Bob",     id: 1002, grades: [72, 68, 85] },
+  { name: "Carmen",  id: 1003, grades: [95, 91, 98] },
+  { name: "Derek",   id: 1004, grades: [60, 75, 70] },
+];
+
+console.log(students);
+console.log(students[0].name);`,
+    validate: (output) => output.toLowerCase().includes("alice") && output.includes("1001"),
+  },
+  {
+    id: 2,
+    title: "Calculate Each Student's Average",
+    concept: "while loop + math",
+    time: "~10 min",
+    concepts: ["while loop", "Accumulator pattern", "Functions", "return"],
+    instruction: `
+      <p>Write a function called <strong>getAverage</strong> that accepts an array of numbers and returns their <strong>average</strong> (sum divided by count).</p>
+      <p>Use a <strong>while loop</strong> (not a for loop!) to iterate through the grades array and accumulate the sum.</p>
+      <p>Then loop through all students with <code>for...of</code> and print each student's name + their average grade.</p>
+    `,
+    starter: `const students = [
+  { name: "Alice",  id: 1001, grades: [88, 92, 79] },
+  { name: "Bob",    id: 1002, grades: [72, 68, 85] },
+  { name: "Carmen", id: 1003, grades: [95, 91, 98] },
+  { name: "Derek",  id: 1004, grades: [60, 75, 70] },
+];
+
+// Write getAverage using a while loop (not a for loop!):
+function getAverage(gradesArray) {
+  // declare your sum and index variables here
+
+  // write the while loop here
+
+
+  // return the average
+
+}
+
+// Use for...of to print each student's name and their average:
+`,
+    hint: `Inside the while loop: <code>sum += gradesArray[i];</code> then <code>i++;</code><br>Template literals: <code>\`\${variable}\`</code>`,
+    solution: `function getAverage(gradesArray) {
+  let sum = 0;
+  let i = 0;
+  while (i < gradesArray.length) {
+    sum += gradesArray[i];
+    i++;
+  }
+  return sum / gradesArray.length;
+}
+
+for (const student of students) {
+  const avg = getAverage(student.grades);
+  console.log(\`\${student.name}: \${avg.toFixed(1)}\`);
+}`,
+    validate: (output) => output.includes("Alice") && (output.includes("86") || output.includes("86.3")),
+  },
+  {
+    id: 3,
+    title: "Assign Letter Grades",
+    concept: "Conditionals + Functions",
+    time: "~8 min",
+    concepts: ["if/else if", "Functions", "return values"],
+    instruction: `
+      <p>Write a function called <strong>getLetterGrade</strong> that accepts a numeric average and returns a letter grade string using these rules:</p>
+      <p>• 90 and above → "A"<br>• 80–89 → "B"<br>• 70–79 → "C"<br>• 60–69 → "D"<br>• Below 60 → "F"</p>
+      <p>Then use <code>for...of</code> + your two functions (<code>getAverage</code> + <code>getLetterGrade</code>) to print: <em>"Alice: 86.3 — B"</em> for each student.</p>
+    `,
+    starter: `const students = [
+  { name: "Alice",  id: 1001, grades: [88, 92, 79] },
+  { name: "Bob",    id: 1002, grades: [72, 68, 85] },
+  { name: "Carmen", id: 1003, grades: [95, 91, 98] },
+  { name: "Derek",  id: 1004, grades: [60, 75, 70] },
+];
+
+function getAverage(gradesArray) {
+  let sum = 0, i = 0;
+  while (i < gradesArray.length) { sum += gradesArray[i]; i++; }
+  return sum / gradesArray.length;
+}
+
+// Write getLetterGrade below.
+// Rules: 90+ = A, 80-89 = B, 70-79 = C, 60-69 = D, below 60 = F
+function getLetterGrade(average) {
+  // your if / else if / else chain here
+
+}
+
+// Use for...of to print: "Alice: 86.3 — B" for each student
+`,
+    hint: `Use <code>else if (average >= 80)</code> for B, etc.<br>Don't forget the final <code>else</code> for F!`,
+    solution: `function getLetterGrade(average) {
+  if (average >= 90) return "A";
+  else if (average >= 80) return "B";
+  else if (average >= 70) return "C";
+  else if (average >= 60) return "D";
+  else return "F";
+}`,
+    validate: (output) => output.includes("B") && output.includes("Alice"),
+  },
+  {
+    id: 4,
+    title: "Find a Student by ID",
+    concept: "Array.find() + Objects",
+    time: "~8 min",
+    concepts: ["Array.find()", "Arrow functions", "Object access"],
+    instruction: `
+      <p>Use <strong>Array.find()</strong> to write a function called <strong>findStudent</strong> that accepts an <code>id</code> number and returns the matching student object (or <code>undefined</code> if not found).</p>
+      <p>Test it by finding student with id <strong>1003</strong> and logging their full name and all their grades.</p>
+      <p>Also try searching for id <strong>9999</strong> and handle the case where the student is <em>not found</em> — print "Student not found."</p>
+    `,
+    starter: `const students = [
+  { name: "Alice",  id: 1001, grades: [88, 92, 79] },
+  { name: "Bob",    id: 1002, grades: [72, 68, 85] },
+  { name: "Carmen", id: 1003, grades: [95, 91, 98] },
+  { name: "Derek",  id: 1004, grades: [60, 75, 70] },
+];
+
+// Write findStudent using Array.find():
+function findStudent(id) {
+  // your code here
+}
+
+// Test 1: find id 1003 — log their name and grades if found, "Student not found." if not
+
+
+// Test 2: find id 9999 — log their name if found, "Student not found." if not
+`,
+    hint: `<code>array.find(item => item.property === value)</code><br>It returns the matching object, or <code>undefined</code> if nothing matches.`,
+    solution: `function findStudent(id) {
+  return students.find(student => student.id === id);
+}`,
+    validate: (output) => output.toLowerCase().includes("carmen") && output.includes("not found"),
+  },
+  {
+    id: 5,
+    title: "Add a New Student Dynamically",
+    concept: "Array.push() + Objects",
+    time: "~5 min",
+    concepts: ["Array.push()", "Object creation", "Dynamic data"],
+    instruction: `
+      <p>Write a function called <strong>addStudent</strong> that accepts <code>(name, id, grades)</code> as parameters, creates a new student object, and <strong>pushes</strong> it into the <code>students</code> array.</p>
+      <p>After calling <code>addStudent</code>, verify the new student was added by logging <code>students.length</code> (should be 5) and printing the last student's name using <code>students[students.length - 1].name</code>.</p>
+    `,
+    starter: `const students = [
+  { name: "Alice",  id: 1001, grades: [88, 92, 79] },
+  { name: "Bob",    id: 1002, grades: [72, 68, 85] },
+  { name: "Carmen", id: 1003, grades: [95, 91, 98] },
+  { name: "Derek",  id: 1004, grades: [60, 75, 70] },
+];
+
+// Write addStudent(name, id, grades) below.
+// It should create a new student object and push it into the students array.
+function addStudent(name, id, grades) {
+  // your code here
+}
+
+// Call addStudent to add "Eve" with id 1005 and grades [91, 88, 95]:
+
+
+// Verify: log the total number of students (should be 5)
+// and log the last student's name using students[students.length - 1].name
+`,
+    hint: `<code>array.push(item)</code> adds an item to the end.<br>ES6 shorthand: <code>{ name, id, grades }</code> is the same as <code>{ name: name, id: id, grades: grades }</code>`,
+    solution: `function addStudent(name, id, grades) {
+  students.push({ name, id, grades });
+}`,
+    validate: (output) => output.includes("5") && output.toLowerCase().includes("eve"),
+  },
+  {
+    id: 6,
+    title: "🏆 Challenge: Generate the Full Report",
+    concept: "Putting It All Together",
+    time: "~6 min",
+    concepts: ["All concepts", "for...of", "Template literals", "Functions"],
+    instruction: `
+      <p>Combine everything! Generate a full class report by printing a header, then for each student print their <strong>name, ID, all grades, average, and letter grade</strong>.</p>
+      <p>At the end, also print the <strong>class average</strong> (average of all student averages).</p>
+      <p>Format the output to look clean — for example:<br><code>--- Gradebook Report ---</code><br><code>Alice (ID: 1001) | Grades: 88,92,79 | Avg: 86.3 | Grade: B</code><br><code>...</code><br><code>Class Average: 83.1</code></p>
+    `,
+    starter: `const students = [
+  { name: "Alice",  id: 1001, grades: [88, 92, 79] },
+  { name: "Bob",    id: 1002, grades: [72, 68, 85] },
+  { name: "Carmen", id: 1003, grades: [95, 91, 98] },
+  { name: "Derek",  id: 1004, grades: [60, 75, 70] },
+  { name: "Eve",    id: 1005, grades: [91, 88, 95] },
+];
+
+function getAverage(gradesArray) {
+  let sum = 0, i = 0;
+  while (i < gradesArray.length) { sum += gradesArray[i]; i++; }
+  return sum / gradesArray.length;
+}
+
+function getLetterGrade(avg) {
+  if (avg >= 90) return "A";
+  else if (avg >= 80) return "B";
+  else if (avg >= 70) return "C";
+  else if (avg >= 60) return "D";
+  else return "F";
+}
+
+// 1. Print the header: "--- Gradebook Report ---"
+
+
+// 2. Use for...of to loop through students.
+//    For each student, calculate their avg and letter grade,
+//    then print: "Alice (ID: 1001) | Grades: 88,92,79 | Avg: 86.3 | Grade: B"
+//    Also accumulate a classTotal to use later.
+
+
+// 3. Calculate and print the class average at the end.
+`,
+    hint: `Accumulate all averages in a variable, then divide by <code>students.length</code> at the end for the class average.`,
+    solution: `console.log("--- Gradebook Report ---");
+let classTotal = 0;
+
+for (const student of students) {
+  const avg = getAverage(student.grades);
+  const letter = getLetterGrade(avg);
+  classTotal += avg;
+  console.log(\`\${student.name} (ID: \${student.id}) | Grades: \${student.grades} | Avg: \${avg.toFixed(1)} | Grade: \${letter}\`);
+}
+
+const classAvg = classTotal / students.length;
+console.log(\`Class Average: \${classAvg.toFixed(1)}\`);`,
+    validate: (output) => output.includes("---") && (output.includes("Class Average") || output.includes("class")),
+  },
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let currentTask = 0;
+let completedTasks = new Set();
+let timerInterval = null;
+let secondsLeft = 45 * 60;
+let timerRunning = false;
+let hintVisible = [];
+let solutionVisible = [];
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderSidebar() {
+  const list = document.getElementById("taskList");
+  list.innerHTML = "";
+  tasks.forEach((t, i) => {
+    const li = document.createElement("li");
+    li.className = `task-item${i === currentTask ? " active" : ""}${completedTasks.has(i) ? " done" : ""}`;
+    li.onclick = () => switchTask(i);
+    li.innerHTML = `
+      <span class="task-num">${completedTasks.has(i) ? "✓" : t.id}</span>
+      <div>
+        <div class="task-title">${t.title}</div>
+        <div class="task-concept">${t.concept}</div>
+      </div>`;
+    list.appendChild(li);
+  });
+  const pct = (completedTasks.size / tasks.length) * 100;
+  document.getElementById("progressBar").style.width = pct + "%";
+}
+
+function renderTasks() {
+  const main = document.getElementById("mainContent");
+  main.innerHTML = "";
+
+  tasks.forEach((t, i) => {
+    const div = document.createElement("div");
+    div.className = `task-panel${i === currentTask ? " active" : ""}`;
+    div.id = `task-${i}`;
+
+    const tags = t.concepts.map(c => `<span class="concept-tag">${c}</span>`).join("");
+
+    div.innerHTML = `
+      <div class="task-header">
+        <div class="task-header-left">
+          <div class="task-badge">Exercise ${t.id} of ${tasks.length}</div>
+          <h2>${t.title}</h2>
+          <div class="concepts-row">${tags}</div>
+        </div>
+        <span class="time-estimate">⏱ ${t.time}</span>
+      </div>
+
+      <div class="instruction-block">${t.instruction}</div>
+
+      <div class="starter-label">Your Code</div>
+      <div class="code-editor-wrap">
+        <textarea class="code-editor" id="code-${i}" spellcheck="false">${t.starter}</textarea>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-run" onclick="runCode(${i})">▶ Run</button>
+        <button class="btn btn-hint" onclick="toggleHint(${i})">💡 Hint</button>
+
+        <button class="btn btn-reset" onclick="resetCode(${i})">↺ Reset</button>
+        ${i < tasks.length - 1 ? `<button class="btn btn-next" onclick="nextTask(${i})" id="nextBtn-${i}">Next →</button>` : ""}
+        ${i === tasks.length - 1 ? `<button class="btn btn-next" onclick="showComplete()">🏆 Finish!</button>` : ""}
+      </div>
+
+      <div class="hint-box" id="hint-${i}">${t.hint}</div>
+
+      <div class="output-label">Console Output</div>
+      <div class="output-panel" id="output-${i}"><span style="color:var(--muted)">Click ▶ Run to see output...</span></div>
+    `;
+
+    main.appendChild(div);
+  });
+
+  // Complete screen
+  const comp = document.createElement("div");
+  comp.className = "complete-screen";
+  comp.id = "completeScreen";
+  comp.innerHTML = `
+    <div class="trophy">🏆</div>
+    <h2>Lab Complete!</h2>
+    <p style="margin-top:0.5rem;font-size:1.1rem;color:var(--accent2);">You've built a working JavaScript Gradebook!</p>
+    <p style="margin-top:1.5rem;max-width:480px;margin-left:auto;margin-right:auto;">You practiced: Arrays, Objects, while loops, for...of, functions, conditionals, Array.find(), Array.push(), and template literals.</p>
+    <p style="margin-top:1.5rem;color:var(--muted);font-size:0.85rem;">Show your instructor or extend the app — try adding a feature to remove a student or sort by average!</p>
+  `;
+  main.appendChild(comp);
+}
+
+// ============================================================
+// ACTIONS
+// ============================================================
+function switchTask(i) {
+  currentTask = i;
+  document.querySelectorAll(".task-panel").forEach((p, idx) => {
+    p.classList.toggle("active", idx === i);
+  });
+  renderSidebar();
+}
+
+function runCode(i) {
+  const code = document.getElementById(`code-${i}`).value;
+  const outputEl = document.getElementById(`output-${i}`);
+  outputEl.innerHTML = "";
+  outputEl.className = "output-panel";
+
+  const logs = [];
+  const fakeConsole = { log: (...args) => logs.push(args.map(a => typeof a === "object" ? JSON.stringify(a, null, 2) : String(a)).join(" ")) };
+
+  try {
+    const fn = new Function("console", code);
+    fn(fakeConsole);
+    const outText = logs.join("\n") || "(no output)";
+    outputEl.innerHTML = `<span class="output-line-log">${escHtml(outText)}</span>`;
+
+    // Validate
+    if (tasks[i].validate(outText)) {
+      outputEl.className = "output-panel success";
+      outputEl.innerHTML += `\n\n<span class="output-line-success">✓ Looks good! Great work.</span>`;
+      completedTasks.add(i);
+      renderSidebar();
+    }
+  } catch (e) {
+    outputEl.className = "output-panel error";
+    outputEl.innerHTML = `<span class="output-line-error">Error: ${escHtml(e.message)}</span>`;
+  }
+}
+
+function toggleHint(i) {
+  const el = document.getElementById(`hint-${i}`);
+  el.classList.toggle("visible");
+}
+
+function toggleSolution(i) {
+  const el = document.getElementById(`solution-${i}`);
+  el.classList.toggle("visible");
+}
+
+function resetCode(i) {
+  document.getElementById(`code-${i}`).value = tasks[i].starter;
+  const outputEl = document.getElementById(`output-${i}`);
+  outputEl.className = "output-panel";
+  outputEl.innerHTML = `<span style="color:var(--muted)">Click ▶ Run to see output...</span>`;
+}
+
+function nextTask(i) {
+  if (i + 1 < tasks.length) switchTask(i + 1);
+}
+
+function showComplete() {
+  document.querySelectorAll(".task-panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("completeScreen").classList.add("visible");
+  completedTasks = new Set(tasks.map((_, i) => i));
+  renderSidebar();
+}
+
+function escHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// ============================================================
+// THEME TOGGLE
+// ============================================================
+function toggleTheme() {
+  const body = document.body;
+  const track = document.getElementById("toggleTrack");
+  const isLight = body.classList.toggle("light-mode");
+  track.classList.toggle("on", isLight);
+}
+
+// ============================================================
+// TIMER
+// ============================================================
+function toggleTimer() {
+  if (timerRunning) {
+    clearInterval(timerInterval);
+    timerRunning = false;
+    document.getElementById("timer-btn").textContent = "Resume";
+  } else {
+    timerRunning = true;
+    document.getElementById("timer-btn").textContent = "Pause";
+    timerInterval = setInterval(() => {
+      secondsLeft--;
+      if (secondsLeft <= 0) {
+        secondsLeft = 0;
+        clearInterval(timerInterval);
+        timerRunning = false;
+        document.getElementById("timer-btn").textContent = "Done";
+      }
+      updateTimerDisplay();
+    }, 1000);
+  }
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(secondsLeft / 60).toString().padStart(2, "0");
+  const s = (secondsLeft % 60).toString().padStart(2, "0");
+  const el = document.getElementById("timer-display");
+  el.textContent = `${m}:${s}`;
+  el.className = secondsLeft <= 300 ? "timer-display warning" : "timer-display";
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderSidebar();
+renderTasks();
+</script>
+</body>
+</html>
